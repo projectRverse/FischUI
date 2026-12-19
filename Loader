@@ -1,7 +1,7 @@
 --[[
-    Project Fisch PieHub Loader (Keyles Collection)
+    Project Fisch PieHub Loader (Keyless Collection)
     UI framework: Fluent (dawid-scripts)
-    Fitur: menu pilihan script, auto execute, save setting, tombol mobile "P" + auto-minimize
+    Features: script selection menu, auto execute, save settings, mobile "P" button + auto-minimize
 ]]
 
 local Players = game:GetService("Players")
@@ -15,17 +15,17 @@ local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/d
 local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/InterfaceManager.lua"))()
 
 local BRAND = "Project Fisch PieHub"
-local SUFFIX = "Keyles Collection"
+local SUFFIX = "Keyless Collection"
 local CONFIG_FOLDER = "ProjectFischPieHub"
 local POS_FILE = CONFIG_FOLDER .. "/button.json"
 
 local isMobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
 
 local Scripts = {
-    { Key = "Moondiety", Title = "Moondiety", Description = "Loader Moondiety (auto farm / QoL)", Url = "https://moondiety.com/loader" },
-    { Key = "ShieldTeam", Title = "ShieldTeam", Description = "All-in-one script dari ShieldTeam", Url = "https://raw.githubusercontent.com/KAN-FISCH/tesss/refs/heads/main/allscript.lua" },
-    { Key = "MUR4SCRIPT", Title = "MUR4SCRIPT", Description = "GUI auto farm / auto fish MUR4", Url = "https://www.rblxscripts.net/raw/mur4scripts-fisch-gui-auto-farm-auto-0187fa7f" },
-    { Key = "HYPERRION", Title = "HYPERRION", Description = "Loader Hyperrion Team", Url = "https://hyperionteam.my.id/api/script.lua" },
+    { Key = "Moondiety", Title = "Moondiety", Description = "Moondiety loader (auto farm / QoL)", Url = "https://moondiety.com/loader" },
+    { Key = "ShieldTeam", Title = "ShieldTeam", Description = "All-in-one script by ShieldTeam", Url = "https://raw.githubusercontent.com/KAN-FISCH/tesss/refs/heads/main/allscript.lua" },
+    { Key = "MUR4SCRIPT", Title = "MUR4SCRIPT", Description = "MUR4 auto farm / auto fish GUI", Url = "https://www.rblxscripts.net/raw/mur4scripts-fisch-gui-auto-farm-auto-0187fa7f" },
+    { Key = "HYPERRION", Title = "HYPERRION", Description = "Hyperrion Team loader", Url = "https://hyperionteam.my.id/api/script.lua" },
 }
 
 local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
@@ -58,25 +58,25 @@ end
 
 local function RunScript(entry, silent)
     if not silent then
-        Notify("Menjalankan " .. entry.Title, "Mengambil script dari server...", 4)
+        Notify("Executing " .. entry.Title, "Fetching script from server...", 4)
     end
 
     task.spawn(function()
         local ok, err = pcall(function()
             local src = game:HttpGet(entry.Url, true)
             local fn, loadErr = loadstring(src)
-            if not fn then error(loadErr or "loadstring gagal") end
+            if not fn then error(loadErr or "loadstring failed") end
             fn()
         end)
 
         if ok then
-            Notify("Berhasil", entry.Title .. " sudah dijalankan.", 5)
+            Notify("Success", entry.Title .. " has been executed.", 5)
             if Options.HideAfter and Options.HideAfter.Value then
                 task.wait(0.4)
                 if SetMenuOpen then SetMenuOpen(false) end
             end
         else
-            Notify("Gagal: " .. entry.Title, tostring(err), 8)
+            Notify("Failed: " .. entry.Title, tostring(err), 8)
         end
     end)
 end
@@ -86,11 +86,11 @@ local function IsInFisch()
 end
 
 -- =========================================================
--- Tab Scripts
+-- Scripts Tab
 -- =========================================================
 Tabs.Scripts:AddParagraph({
     Title = BRAND,
-    Content = "Koleksi loader keyless. Tap tombol P untuk buka/tutup menu. Nyalakan Auto Execute lalu simpan config di tab Settings kalau mau otomatis.",
+    Content = "Keyless loader collection. Tap the P button to open/close the menu. Enable Auto Execute and save the config in the Settings tab if you want it to run automatically.",
 })
 
 local AutoExec = {}
@@ -106,7 +106,7 @@ for _, entry in ipairs(Scripts) do
 
     AutoExec[entry.Key] = Tabs.Scripts:AddToggle("AutoExec_" .. entry.Key, {
         Title = "Auto Execute",
-        Description = "Jalankan otomatis saat loader di-load",
+        Description = "Run automatically when the loader loads",
         Default = false,
     })
 end
@@ -115,13 +115,13 @@ Tabs.Scripts:AddSection("Bulk")
 
 Tabs.Scripts:AddButton({
     Title = "Execute All",
-    Description = "Jalankan semua script berurutan (jeda 3 detik)",
+    Description = "Run all scripts sequentially (3-second delay)",
     Callback = function()
         Window:Dialog({
             Title = "Execute All",
-            Content = "Jalankan keempat script sekaligus? UI bisa saling menumpuk.",
+            Content = "Run all four scripts at once? UIs may overlap each other.",
             Buttons = {
-                { Title = "Ya, jalankan", Callback = function()
+                { Title = "Yes, execute", Callback = function()
                     task.spawn(function()
                         for _, entry in ipairs(Scripts) do
                             RunScript(entry, false)
@@ -129,7 +129,7 @@ Tabs.Scripts:AddButton({
                         end
                     end)
                 end },
-                { Title = "Batal", Callback = function() end },
+                { Title = "Cancel", Callback = function() end },
             },
         })
     end,
@@ -137,59 +137,59 @@ Tabs.Scripts:AddButton({
 
 Tabs.Scripts:AddButton({
     Title = "Destroy Loader UI",
-    Description = "Tutup loader (script yang sudah jalan tetap aktif)",
+    Description = "Close the loader (already running scripts remain active)",
     Callback = function() Fluent:Destroy() end,
 })
 
 -- =========================================================
--- Tab Settings
+-- Settings Tab
 -- =========================================================
-Tabs.Settings:AddSection("Perilaku Loader")
+Tabs.Settings:AddSection("Loader Behavior")
 
 Tabs.Settings:AddToggle("OnlyFisch", {
-    Title = "Hanya jalan di Fisch",
-    Description = "Lewati auto execute kalau game bukan Fisch",
+    Title = "Only run in Fisch",
+    Description = "Skip auto execute if the game is not Fisch",
     Default = true,
 })
 
 Tabs.Settings:AddToggle("NotifyOnAuto", {
-    Title = "Notifikasi auto execute",
+    Title = "Auto execute notifications",
     Default = true,
 })
 
 Tabs.Settings:AddSlider("AutoDelay", {
-    Title = "Jeda auto execute",
-    Description = "Jarak antar script saat auto execute (detik)",
+    Title = "Auto execute delay",
+    Description = "Delay between scripts during auto execute (seconds)",
     Default = 2, Min = 1, Max = 10, Rounding = 0,
 })
 
-Tabs.Settings:AddSection("Tampilan")
+Tabs.Settings:AddSection("Appearance")
 
 Tabs.Settings:AddToggle("ShowButton", {
-    Title = "Tombol P di layar",
-    Description = "Tombol bulat untuk buka/tutup menu",
+    Title = "On-screen P button",
+    Description = "Round button to open/close the menu",
     Default = true,
 })
 
 Tabs.Settings:AddToggle("AutoMinimize", {
-    Title = "Tombol P mengecil saat menu terbuka",
-    Description = "Menyusut jadi titik kecil biar nggak nutupin UI",
+    Title = "Shrink P button when menu is open",
+    Description = "Shrinks into a small dot so it doesn't block the UI",
     Default = true,
 })
 
 Tabs.Settings:AddSlider("MiniSize", {
-    Title = "Ukuran tombol saat mengecil",
-    Description = "Piksel",
+    Title = "Minimized button size",
+    Description = "Pixels",
     Default = 26, Min = 16, Max = 40, Rounding = 0,
 })
 
 Tabs.Settings:AddToggle("HideAfter", {
-    Title = "Sembunyikan menu setelah execute",
+    Title = "Hide menu after execute",
     Default = true,
 })
 
 -- =========================================================
--- Tombol bulat "P"
+-- Round "P" Button
 -- =========================================================
 local btnGui = Instance.new("ScreenGui")
 btnGui.Name = "PieHubToggle"
@@ -257,7 +257,7 @@ end
 task.defer(ClampToScreen)
 
 -- =========================================================
--- Animasi minimize tombol
+-- Button Minimize Animation
 -- =========================================================
 local function MiniSize()
     return (Options.MiniSize and Options.MiniSize.Value) or 26
@@ -279,7 +279,7 @@ local function AnimateButton(mini)
 end
 
 -- =========================================================
--- Toggle menu
+-- Toggle Menu
 -- =========================================================
 local menuGui = nil
 local menuOpen = true
@@ -321,7 +321,7 @@ task.defer(function()
     menuGui = FindMenuGui()
 end)
 
--- tap vs geser
+-- tap vs drag
 local dragging, dragStart, startPos, moved = false, nil, nil, 0
 
 btn.InputBegan:Connect(function(input)
@@ -388,7 +388,7 @@ SaveManager:BuildConfigSection(Tabs.Settings)
 Window:SelectTab(1)
 
 -- =========================================================
--- Auto execute saat load
+-- Auto Execute on Load
 -- =========================================================
 task.spawn(function()
     task.wait(1.5)
@@ -396,7 +396,7 @@ task.spawn(function()
     task.wait(0.5)
 
     if Options.OnlyFisch and Options.OnlyFisch.Value and not IsInFisch() then
-        Notify("Auto execute dilewati", "Game ini bukan Fisch.", 6)
+        Notify("Auto execute skipped", "WELCOME BACK.", 6)
         return
     end
 
@@ -422,7 +422,7 @@ task.spawn(function()
             local ok = pcall(function() menuGui.Parent = CoreGui end)
             if ok then
                 menuGui.Enabled = menuOpen
-                Notify("Loader dipulihkan", "UI sempat dihapus script lain.", 4)
+                Notify("Loader restored", "The UI was temporarily removed by another script.", 4)
             else
                 menuGui = FindMenuGui()
             end
@@ -433,4 +433,4 @@ task.spawn(function()
     end
 end)
 
-Notify(BRAND, isMobile and "Tap tombol P untuk buka menu." or "Tekan RightShift atau tombol P.", 6)
+Notify(BRAND, isMobile and "Tap the P button to open the menu." or "Press RightShift or the P button.", 6)
