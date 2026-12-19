@@ -1,8 +1,14 @@
 --[[
     Project Fisch PieHub Loader (Keyles Collection)
     UI framework: Fluent (dawid-scripts)
-    Fitur: menu pilihan script, auto execute saat load, save/load setting
+    Fitur: menu pilihan script, auto execute, save setting, tombol mobile "P" + auto-minimize
 ]]
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
 
 local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
 local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/SaveManager.lua"))()
@@ -11,41 +17,27 @@ local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.
 local BRAND = "Project Fisch PieHub"
 local SUFFIX = "Keyles Collection"
 local CONFIG_FOLDER = "ProjectFischPieHub"
+local POS_FILE = CONFIG_FOLDER .. "/button.json"
 
--- Daftar script. Tambah entri baru di sini kalau mau nambah koleksi.
+local isMobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
+
 local Scripts = {
-    {
-        Key = "Moondiety",
-        Title = "Moondiety",
-        Description = "Loader Moondiety (auto farm / QoL)",
-        Url = "https://moondiety.com/loader",
-    },
-    {
-        Key = "ShieldTeam",
-        Title = "ShieldTeam",
-        Description = "All-in-one script dari ShieldTeam",
-        Url = "https://raw.githubusercontent.com/KAN-FISCH/tesss/refs/heads/main/allscript.lua",
-    },
-    {
-        Key = "MUR4SCRIPT",
-        Title = "MUR4SCRIPT",
-        Description = "GUI auto farm / auto fish MUR4",
-        Url = "https://www.rblxscripts.net/raw/mur4scripts-fisch-gui-auto-farm-auto-0187fa7f",
-    },
-    {
-        Key = "HYPERRION",
-        Title = "HYPERRION",
-        Description = "Loader Hyperrion Team",
-        Url = "https://hyperionteam.my.id/api/script.lua",
-    },
+    { Key = "Moondiety", Title = "Moondiety", Description = "Loader Moondiety (auto farm / QoL)", Url = "https://moondiety.com/loader" },
+    { Key = "ShieldTeam", Title = "ShieldTeam", Description = "All-in-one script dari ShieldTeam", Url = "https://raw.githubusercontent.com/KAN-FISCH/tesss/refs/heads/main/allscript.lua" },
+    { Key = "MUR4SCRIPT", Title = "MUR4SCRIPT", Description = "GUI auto farm / auto fish MUR4", Url = "https://www.rblxscripts.net/raw/mur4scripts-fisch-gui-auto-farm-auto-0187fa7f" },
+    { Key = "HYPERRION", Title = "HYPERRION", Description = "Loader Hyperrion Team", Url = "https://hyperionteam.my.id/api/script.lua" },
 }
+
+local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+local winW = isMobile and math.clamp(viewport.X - 28, 300, 460) or 580
+local winH = isMobile and math.clamp(viewport.Y - 150, 300, 470) or 470
 
 local Window = Fluent:CreateWindow({
     Title = BRAND,
     SubTitle = SUFFIX,
-    TabWidth = 170,
-    Size = UDim2.fromOffset(580, 470),
-    Acrylic = true,
+    TabWidth = isMobile and 108 or 170,
+    Size = UDim2.fromOffset(winW, winH),
+    Acrylic = not isMobile,
     Theme = "Dark",
     MinimizeKey = Enum.KeyCode.RightShift,
 })
@@ -58,7 +50,7 @@ local Tabs = {
 local Options = Fluent.Options
 
 -- =========================================================
--- Helper eksekusi
+-- Helper
 -- =========================================================
 local function Notify(Title, Content, Duration)
     Fluent:Notify({ Title = Title, Content = Content, Duration = Duration or 5 })
@@ -73,14 +65,16 @@ local function RunScript(entry, silent)
         local ok, err = pcall(function()
             local src = game:HttpGet(entry.Url, true)
             local fn, loadErr = loadstring(src)
-            if not fn then
-                error(loadErr or "loadstring gagal")
-            end
+            if not fn then error(loadErr or "loadstring gagal") end
             fn()
         end)
 
         if ok then
             Notify("Berhasil", entry.Title .. " sudah dijalankan.", 5)
+            if Options.HideAfter and Options.HideAfter.Value then
+                task.wait(0.4)
+                if SetMenuOpen then SetMenuOpen(false) end
+            end
         else
             Notify("Gagal: " .. entry.Title, tostring(err), 8)
         end
@@ -96,7 +90,7 @@ end
 -- =========================================================
 Tabs.Scripts:AddParagraph({
     Title = BRAND,
-    Content = "Koleksi loader keyless. Nyalakan toggle Auto Execute kalau mau script jalan otomatis saat loader dibuka, lalu simpan setting di tab Settings.",
+    Content = "Koleksi loader keyless. Tap tombol P untuk buka/tutup menu. Nyalakan Auto Execute lalu simpan config di tab Settings kalau mau otomatis.",
 })
 
 local AutoExec = {}
@@ -107,18 +101,14 @@ for _, entry in ipairs(Scripts) do
     Tabs.Scripts:AddButton({
         Title = "Execute " .. entry.Title,
         Description = entry.Description,
-        Callback = function()
-            RunScript(entry, false)
-        end,
+        Callback = function() RunScript(entry, false) end,
     })
 
-    local toggle = Tabs.Scripts:AddToggle("AutoExec_" .. entry.Key, {
+    AutoExec[entry.Key] = Tabs.Scripts:AddToggle("AutoExec_" .. entry.Key, {
         Title = "Auto Execute",
         Description = "Jalankan otomatis saat loader di-load",
         Default = false,
     })
-
-    AutoExec[entry.Key] = toggle
 end
 
 Tabs.Scripts:AddSection("Bulk")
@@ -131,21 +121,15 @@ Tabs.Scripts:AddButton({
             Title = "Execute All",
             Content = "Jalankan keempat script sekaligus? UI bisa saling menumpuk.",
             Buttons = {
-                {
-                    Title = "Ya, jalankan",
-                    Callback = function()
-                        task.spawn(function()
-                            for _, entry in ipairs(Scripts) do
-                                RunScript(entry, false)
-                                task.wait(3)
-                            end
-                        end)
-                    end,
-                },
-                {
-                    Title = "Batal",
-                    Callback = function() end,
-                },
+                { Title = "Ya, jalankan", Callback = function()
+                    task.spawn(function()
+                        for _, entry in ipairs(Scripts) do
+                            RunScript(entry, false)
+                            task.wait(3)
+                        end
+                    end)
+                end },
+                { Title = "Batal", Callback = function() end },
             },
         })
     end,
@@ -153,10 +137,8 @@ Tabs.Scripts:AddButton({
 
 Tabs.Scripts:AddButton({
     Title = "Destroy Loader UI",
-    Description = "Tutup menu loader (script yang sudah jalan tetap aktif)",
-    Callback = function()
-        Fluent:Destroy()
-    end,
+    Description = "Tutup loader (script yang sudah jalan tetap aktif)",
+    Callback = function() Fluent:Destroy() end,
 })
 
 -- =========================================================
@@ -172,25 +154,228 @@ Tabs.Settings:AddToggle("OnlyFisch", {
 
 Tabs.Settings:AddToggle("NotifyOnAuto", {
     Title = "Notifikasi auto execute",
-    Description = "Tampilkan notifikasi saat script dijalankan otomatis",
     Default = true,
 })
 
 Tabs.Settings:AddSlider("AutoDelay", {
     Title = "Jeda auto execute",
     Description = "Jarak antar script saat auto execute (detik)",
-    Default = 2,
-    Min = 1,
-    Max = 10,
-    Rounding = 0,
+    Default = 2, Min = 1, Max = 10, Rounding = 0,
 })
+
+Tabs.Settings:AddSection("Tampilan")
+
+Tabs.Settings:AddToggle("ShowButton", {
+    Title = "Tombol P di layar",
+    Description = "Tombol bulat untuk buka/tutup menu",
+    Default = true,
+})
+
+Tabs.Settings:AddToggle("AutoMinimize", {
+    Title = "Tombol P mengecil saat menu terbuka",
+    Description = "Menyusut jadi titik kecil biar nggak nutupin UI",
+    Default = true,
+})
+
+Tabs.Settings:AddSlider("MiniSize", {
+    Title = "Ukuran tombol saat mengecil",
+    Description = "Piksel",
+    Default = 26, Min = 16, Max = 40, Rounding = 0,
+})
+
+Tabs.Settings:AddToggle("HideAfter", {
+    Title = "Sembunyikan menu setelah execute",
+    Default = true,
+})
+
+-- =========================================================
+-- Tombol bulat "P"
+-- =========================================================
+local btnGui = Instance.new("ScreenGui")
+btnGui.Name = "PieHubToggle"
+btnGui.ResetOnSpawn = false
+btnGui.DisplayOrder = 999
+btnGui.IgnoreGuiInset = true
+pcall(function() btnGui.Parent = CoreGui end)
+if not btnGui.Parent then
+    btnGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local btn = Instance.new("TextButton")
+btn.Name = "ToggleButton"
+btn.AnchorPoint = Vector2.new(0, 1)
+btn.Size = UDim2.fromOffset(52, 52)
+btn.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+btn.Text = "P"
+btn.TextColor3 = Color3.fromRGB(235, 235, 240)
+btn.Font = Enum.Font.GothamBlack
+btn.TextSize = 24
+btn.AutoButtonColor = false
+btn.BorderSizePixel = 0
+btn.ZIndex = 5
+btn.Parent = btnGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 0)
+corner.Parent = btn
+
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 1.5
+stroke.Color = Color3.fromRGB(120, 90, 255)
+stroke.Transparency = 0.35
+stroke.Parent = btn
+
+local function LoadPos()
+    local ok, data = pcall(function()
+        if isfile and isfile(POS_FILE) then
+            return HttpService:JSONDecode(readfile(POS_FILE))
+        end
+    end)
+    if ok and type(data) == "table" and data.x and data.y then
+        return UDim2.new(0, data.x, 0, data.y)
+    end
+    return UDim2.new(0, 18, 1, -110)
+end
+
+local function SavePos()
+    pcall(function()
+        if not writefile then return end
+        if makefolder and not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
+        writefile(POS_FILE, HttpService:JSONEncode({ x = btn.Position.X.Offset, y = btn.Position.Y.Offset }))
+    end)
+end
+
+btn.Position = LoadPos()
+
+local function ClampToScreen()
+    local vp = workspace.CurrentCamera.ViewportSize
+    local w = btn.AbsoluteSize.X > 0 and btn.AbsoluteSize.X or 52
+    local x = math.clamp(btn.Position.X.Offset, 4, vp.X - w - 4)
+    local y = math.clamp(btn.Position.Y.Offset, 60, vp.Y - 4)
+    btn.Position = UDim2.new(0, x, 0, y)
+end
+task.defer(ClampToScreen)
+
+-- =========================================================
+-- Animasi minimize tombol
+-- =========================================================
+local function MiniSize()
+    return (Options.MiniSize and Options.MiniSize.Value) or 26
+end
+
+local function AnimateButton(mini)
+    local tweenInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local size = mini and UDim2.fromOffset(MiniSize(), MiniSize()) or UDim2.fromOffset(52, 52)
+
+    TweenService:Create(btn, tweenInfo, {
+        Size = size,
+        BackgroundTransparency = mini and 0.3 or 0,
+        TextSize = mini and math.max(10, MiniSize() * 0.55) or 24,
+    }):Play()
+
+    TweenService:Create(stroke, tweenInfo, {
+        Transparency = mini and 0.75 or 0.35,
+    }):Play()
+end
+
+-- =========================================================
+-- Toggle menu
+-- =========================================================
+local menuGui = nil
+local menuOpen = true
+
+local function FindMenuGui()
+    local ok, found = pcall(function()
+        for _, gui in ipairs(CoreGui:GetChildren()) do
+            if gui:IsA("ScreenGui") and gui ~= btnGui then
+                for _, d in ipairs(gui:GetDescendants()) do
+                    if d:IsA("TextLabel") and d.Text == BRAND then
+                        return gui
+                    end
+                end
+            end
+        end
+    end)
+    if ok then return found end
+end
+
+SetMenuOpen = function(state)
+    menuOpen = state
+    if menuGui and menuGui.Parent then
+        menuGui.Enabled = state
+    else
+        pcall(function()
+            if state then Window:Restore() else Window:Minimize() end
+        end)
+    end
+
+    stroke.Color = state and Color3.fromRGB(120, 90, 255) or Color3.fromRGB(70, 70, 80)
+    btn.TextColor3 = state and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 150, 160)
+
+    local mini = state and Options.AutoMinimize and Options.AutoMinimize.Value
+    AnimateButton(mini == true)
+    task.delay(0.2, ClampToScreen)
+end
+
+task.defer(function()
+    menuGui = FindMenuGui()
+end)
+
+-- tap vs geser
+local dragging, dragStart, startPos, moved = false, nil, nil, 0
+
+btn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        moved = 0
+        dragStart = input.Position
+        startPos = btn.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if not dragging then return end
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        local delta = input.Position - dragStart
+        moved = math.max(moved, math.abs(delta.X) + math.abs(delta.Y))
+        btn.Position = UDim2.new(0, startPos.X.Offset + delta.X, 0, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if not dragging then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+        ClampToScreen()
+        SavePos()
+        if moved < 12 then
+            SetMenuOpen(not menuOpen)
+        end
+    end
+end)
+
+Options.ShowButton:OnChanged(function()
+    btnGui.Enabled = Options.ShowButton.Value
+end)
+
+Options.AutoMinimize:OnChanged(function()
+    if menuOpen then
+        AnimateButton(Options.AutoMinimize.Value)
+        task.delay(0.2, ClampToScreen)
+    end
+end)
+
+Options.MiniSize:OnChanged(function()
+    if menuOpen and Options.AutoMinimize.Value then
+        AnimateButton(true)
+    end
+end)
 
 -- =========================================================
 -- Addons
 -- =========================================================
 SaveManager:SetLibrary(Fluent)
 InterfaceManager:SetLibrary(Fluent)
-
 SaveManager:IgnoreThemeSettings()
 SaveManager:SetIgnoreIndexes({})
 
@@ -206,16 +391,11 @@ Window:SelectTab(1)
 -- Auto execute saat load
 -- =========================================================
 task.spawn(function()
-    -- beri waktu config terbaca dulu
     task.wait(1.5)
-
-    pcall(function()
-        SaveManager:LoadAutoloadConfig()
-    end)
+    pcall(function() SaveManager:LoadAutoloadConfig() end)
     task.wait(0.5)
 
-    local skip = Options.OnlyFisch and Options.OnlyFisch.Value and not IsInFisch()
-    if skip then
+    if Options.OnlyFisch and Options.OnlyFisch.Value and not IsInFisch() then
         Notify("Auto execute dilewati", "Game ini bukan Fisch.", 6)
         return
     end
@@ -232,4 +412,25 @@ task.spawn(function()
     end
 end)
 
-Notify(BRAND, "Loader siap. Pilih script di tab Scripts.", 6)
+-- =========================================================
+-- Watchdog
+-- =========================================================
+task.spawn(function()
+    while task.wait(2) do
+        if Fluent.Unloaded then break end
+        if menuGui and not menuGui.Parent then
+            local ok = pcall(function() menuGui.Parent = CoreGui end)
+            if ok then
+                menuGui.Enabled = menuOpen
+                Notify("Loader dipulihkan", "UI sempat dihapus script lain.", 4)
+            else
+                menuGui = FindMenuGui()
+            end
+        elseif not menuGui then
+            menuGui = FindMenuGui()
+            if menuGui then menuGui.Enabled = menuOpen end
+        end
+    end
+end)
+
+Notify(BRAND, isMobile and "Tap tombol P untuk buka menu." or "Tekan RightShift atau tombol P.", 6)
