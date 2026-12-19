@@ -1,0 +1,235 @@
+--[[
+    Project Fisch PieHub Loader (Keyles Collection)
+    UI framework: Fluent (dawid-scripts)
+    Fitur: menu pilihan script, auto execute saat load, save/load setting
+]]
+
+local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
+local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/SaveManager.lua"))()
+local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/InterfaceManager.lua"))()
+
+local BRAND = "Project Fisch PieHub"
+local SUFFIX = "Keyles Collection"
+local CONFIG_FOLDER = "ProjectFischPieHub"
+
+-- Daftar script. Tambah entri baru di sini kalau mau nambah koleksi.
+local Scripts = {
+    {
+        Key = "Moondiety",
+        Title = "Moondiety",
+        Description = "Loader Moondiety (auto farm / QoL)",
+        Url = "https://moondiety.com/loader",
+    },
+    {
+        Key = "ShieldTeam",
+        Title = "ShieldTeam",
+        Description = "All-in-one script dari ShieldTeam",
+        Url = "https://raw.githubusercontent.com/KAN-FISCH/tesss/refs/heads/main/allscript.lua",
+    },
+    {
+        Key = "MUR4SCRIPT",
+        Title = "MUR4SCRIPT",
+        Description = "GUI auto farm / auto fish MUR4",
+        Url = "https://www.rblxscripts.net/raw/mur4scripts-fisch-gui-auto-farm-auto-0187fa7f",
+    },
+    {
+        Key = "HYPERRION",
+        Title = "HYPERRION",
+        Description = "Loader Hyperrion Team",
+        Url = "https://hyperionteam.my.id/api/script.lua",
+    },
+}
+
+local Window = Fluent:CreateWindow({
+    Title = BRAND,
+    SubTitle = SUFFIX,
+    TabWidth = 170,
+    Size = UDim2.fromOffset(580, 470),
+    Acrylic = true,
+    Theme = "Dark",
+    MinimizeKey = Enum.KeyCode.RightShift,
+})
+
+local Tabs = {
+    Scripts = Window:AddTab({ Title = "Scripts", Icon = "gamepad-2" }),
+    Settings = Window:AddTab({ Title = "Settings", Icon = "settings" }),
+}
+
+local Options = Fluent.Options
+
+-- =========================================================
+-- Helper eksekusi
+-- =========================================================
+local function Notify(Title, Content, Duration)
+    Fluent:Notify({ Title = Title, Content = Content, Duration = Duration or 5 })
+end
+
+local function RunScript(entry, silent)
+    if not silent then
+        Notify("Menjalankan " .. entry.Title, "Mengambil script dari server...", 4)
+    end
+
+    task.spawn(function()
+        local ok, err = pcall(function()
+            local src = game:HttpGet(entry.Url, true)
+            local fn, loadErr = loadstring(src)
+            if not fn then
+                error(loadErr or "loadstring gagal")
+            end
+            fn()
+        end)
+
+        if ok then
+            Notify("Berhasil", entry.Title .. " sudah dijalankan.", 5)
+        else
+            Notify("Gagal: " .. entry.Title, tostring(err), 8)
+        end
+    end)
+end
+
+local function IsInFisch()
+    return string.find(string.lower(game.Name), "fisch") ~= nil
+end
+
+-- =========================================================
+-- Tab Scripts
+-- =========================================================
+Tabs.Scripts:AddParagraph({
+    Title = BRAND,
+    Content = "Koleksi loader keyless. Nyalakan toggle Auto Execute kalau mau script jalan otomatis saat loader dibuka, lalu simpan setting di tab Settings.",
+})
+
+local AutoExec = {}
+
+for _, entry in ipairs(Scripts) do
+    Tabs.Scripts:AddSection(entry.Title)
+
+    Tabs.Scripts:AddButton({
+        Title = "Execute " .. entry.Title,
+        Description = entry.Description,
+        Callback = function()
+            RunScript(entry, false)
+        end,
+    })
+
+    local toggle = Tabs.Scripts:AddToggle("AutoExec_" .. entry.Key, {
+        Title = "Auto Execute",
+        Description = "Jalankan otomatis saat loader di-load",
+        Default = false,
+    })
+
+    AutoExec[entry.Key] = toggle
+end
+
+Tabs.Scripts:AddSection("Bulk")
+
+Tabs.Scripts:AddButton({
+    Title = "Execute All",
+    Description = "Jalankan semua script berurutan (jeda 3 detik)",
+    Callback = function()
+        Window:Dialog({
+            Title = "Execute All",
+            Content = "Jalankan keempat script sekaligus? UI bisa saling menumpuk.",
+            Buttons = {
+                {
+                    Title = "Ya, jalankan",
+                    Callback = function()
+                        task.spawn(function()
+                            for _, entry in ipairs(Scripts) do
+                                RunScript(entry, false)
+                                task.wait(3)
+                            end
+                        end)
+                    end,
+                },
+                {
+                    Title = "Batal",
+                    Callback = function() end,
+                },
+            },
+        })
+    end,
+})
+
+Tabs.Scripts:AddButton({
+    Title = "Destroy Loader UI",
+    Description = "Tutup menu loader (script yang sudah jalan tetap aktif)",
+    Callback = function()
+        Fluent:Destroy()
+    end,
+})
+
+-- =========================================================
+-- Tab Settings
+-- =========================================================
+Tabs.Settings:AddSection("Perilaku Loader")
+
+Tabs.Settings:AddToggle("OnlyFisch", {
+    Title = "Hanya jalan di Fisch",
+    Description = "Lewati auto execute kalau game bukan Fisch",
+    Default = true,
+})
+
+Tabs.Settings:AddToggle("NotifyOnAuto", {
+    Title = "Notifikasi auto execute",
+    Description = "Tampilkan notifikasi saat script dijalankan otomatis",
+    Default = true,
+})
+
+Tabs.Settings:AddSlider("AutoDelay", {
+    Title = "Jeda auto execute",
+    Description = "Jarak antar script saat auto execute (detik)",
+    Default = 2,
+    Min = 1,
+    Max = 10,
+    Rounding = 0,
+})
+
+-- =========================================================
+-- Addons
+-- =========================================================
+SaveManager:SetLibrary(Fluent)
+InterfaceManager:SetLibrary(Fluent)
+
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({})
+
+InterfaceManager:SetFolder(CONFIG_FOLDER)
+SaveManager:SetFolder(CONFIG_FOLDER .. "/configs")
+
+InterfaceManager:BuildInterfaceSection(Tabs.Settings)
+SaveManager:BuildConfigSection(Tabs.Settings)
+
+Window:SelectTab(1)
+
+-- =========================================================
+-- Auto execute saat load
+-- =========================================================
+task.spawn(function()
+    -- beri waktu config terbaca dulu
+    task.wait(1.5)
+
+    pcall(function()
+        SaveManager:LoadAutoloadConfig()
+    end)
+    task.wait(0.5)
+
+    local skip = Options.OnlyFisch and Options.OnlyFisch.Value and not IsInFisch()
+    if skip then
+        Notify("Auto execute dilewati", "Game ini bukan Fisch.", 6)
+        return
+    end
+
+    local delay = (Options.AutoDelay and Options.AutoDelay.Value) or 2
+    local notify = Options.NotifyOnAuto and Options.NotifyOnAuto.Value
+
+    for _, entry in ipairs(Scripts) do
+        local opt = AutoExec[entry.Key]
+        if opt and opt.Value then
+            RunScript(entry, not notify)
+            task.wait(delay)
+        end
+    end
+end)
+
+Notify(BRAND, "Loader siap. Pilih script di tab Scripts.", 6)
